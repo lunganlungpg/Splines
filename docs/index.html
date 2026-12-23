@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How splines work</title>
+<style>
+:root{--bg:#fff;--panel:#f7f7f5;--ink:#191919;--muted:#5f5f5f;--line:#dcdcd8;--grid:#e7e7e7;--s1:#257de0;--s2:#e0601f;--s3:#009e7f;--grey:#9a9a9a}
+@media (prefers-color-scheme:dark){:root{--bg:#191919;--panel:#222;--ink:#efefef;--muted:#a8a8a8;--line:#3b3b3b;--grid:#303030;--s1:#4b9cf2;--s2:#f07a3c;--s3:#10b896;--grey:#7d7d7d}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Georgia,"Times New Roman",serif}
+main{max-width:960px;margin:0 auto;padding:32px 16px 64px}h1{font-size:1.9rem;line-height:1.25;margin:0 0 .4em}h2{font-size:1.35rem;margin:2.2em 0 .3em;padding-top:.6em;border-top:1px solid var(--line)}
+p{max-width:46em;margin:.5em 0 1em}a{color:var(--s1)}nav{font:14px system-ui,sans-serif;display:flex;flex-wrap:wrap;gap:6px 18px;margin:1em 0}
+.demo{font:14px/1.45 system-ui,sans-serif;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px}
+.c{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;margin-bottom:10px}
+label{display:flex;flex-direction:column;gap:2px;color:var(--muted);flex:1 1 140px;max-width:230px}label.k{flex-direction:row;align-items:center;gap:8px;flex:0 0 auto;min-height:40px;color:var(--ink)}
+output{color:var(--ink);font-variant-numeric:tabular-nums}input[type=range]{width:100%;accent-color:var(--s1)}input[type=checkbox]{width:18px;height:18px}
+button,select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:8px 12px;min-height:40px;cursor:pointer}button:hover{border-color:var(--s1)}
+:focus-visible{outline:2px solid var(--s1);outline-offset:2px}
+svg{display:block;width:100%;height:auto}svg text{font:12px system-ui,sans-serif;fill:var(--muted)}
+.h{cursor:grab;touch-action:none}.h:active{cursor:grabbing}
+.stats{display:flex;flex-wrap:wrap;gap:6px 28px;margin-top:8px}.stats b{display:block;font-size:1.25rem;font-weight:600;font-variant-numeric:tabular-nums}.stats span{color:var(--muted);font-size:13px}
+.key{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:13px;color:var(--muted)}.key i{display:inline-block;width:18px;height:3px;margin-right:6px;vertical-align:middle}
+.note{color:var(--muted);font-size:13px;margin:.6em 0 0;max-width:none}
+</style>
+</head>
+<body><main>
+<h1>How splines work</h1>
+<p>A spline is a curve made of polynomial pieces that join smoothly. The places where the pieces meet are called knots. Drag the points and move the sliders below to see how the main kinds behave.</p>
+<nav><a href="#build">B-splines</a><a href="#smooth">P-splines</a><a href="#inter">Interpolation</a><a href="https://github.com/lunganlungpg/Splines/blob/main/docs/guide.md">Full guide</a><a href="https://github.com/lunganlungpg/Splines">Code</a></nav>
+
+<section id="build"><h2>1. B-splines are building blocks</h2>
+<p>Each grey hump is one B-spline multiplied by its coefficient. The blue curve is their sum. Drag a diamond up or down: only the part of the curve near it moves.</p>
+<div class="demo"><div class="c">
+<label>Degree <output id="a-p-o"></output><input id="a-p" type="range" min="0" max="4" value="3"></label>
+<label>Intervals between knots <output id="a-n-o"></output><input id="a-n" type="range" min="3" max="14" value="7"></label>
+<button id="a-flat">All coefficients equal</button><button id="a-rand">Random coefficients</button></div>
+<div id="a"></div>
+<p class="note">Vertical lines are knots. With equal coefficients the curve is flat, because the B-splines add up to 1 everywhere. Degree 0 gives steps, 1 a broken line, 2 and 3 smooth curves.</p></div></section>
+
+<section id="smooth"><h2>2. P-splines: many B-splines and a penalty</h2>
+<p>A P-spline uses more B-splines than the data need, then penalises differences between neighbouring coefficients. The number &lambda; sets how strongly. Too small and the curve chases noise, too large and it becomes a straight line (with the order 2 penalty).</p>
+<div class="demo"><div class="c">
+<label>Data<select id="p-d"><option value="growth">Growth curve</option><option value="wave">Wave</option><option value="gap">Wave with a gap</option></select></label>
+<label>Smoothing &lambda; <output id="p-l-o"></output><input id="p-l" type="range" min="-4" max="7" step="0.1" value="-3"></label>
+<label>Intervals between knots <output id="p-n-o"></output><input id="p-n" type="range" min="4" max="40" value="25"></label>
+<label>Noise <output id="p-s-o"></output><input id="p-s" type="range" min="0" max="0.5" step="0.02" value="0.16"></label>
+<label>Penalty<select id="p-o"><option value="1">differences, order 1</option><option value="2" selected>differences, order 2</option><option value="3">differences, order 3</option></select></label>
+<button id="p-reml">Best &lambda; by REML</button><button id="p-gcv">Best &lambda; by GCV</button><button id="p-new">New data</button></div>
+<div class="key"><span><i style="background:var(--s1)"></i>P-spline</span><span><i style="background:var(--grey)"></i>true curve</span><span><i style="background:var(--s2);width:9px;height:9px;transform:rotate(45deg)"></i>coefficients</span></div>
+<div id="p"></div>
+<div class="stats"><div><b id="p-ed"></b><span>effective dimension</span></div><div><b id="p-m"></b><span>number of B-splines</span></div><div><b id="p-e"></b><span>RMSE against the true curve</span></div></div>
+<p class="note">Set &lambda; by REML, then change the number of intervals: once there are enough, the curve hardly changes. That is why a P-spline needs no careful choice of knots.</p></div></section>
+
+<section id="inter"><h2>3. Interpolation: through every point</h2>
+<p>When data have no noise, a curve can pass through all points. The methods differ in between. Drag points up or down and watch the natural cubic overshoot next to a jump, where PCHIP does not.</p>
+<div class="demo"><div class="c">
+<label class="k"><input type="checkbox" id="i-l">Linear</label><label class="k"><input type="checkbox" id="i-n" checked>Natural cubic</label><label class="k"><input type="checkbox" id="i-p" checked>PCHIP</label><button id="i-reset">Reset</button></div>
+<div class="key"><span><i style="background:var(--grey)"></i>linear</span><span><i style="background:var(--s1)"></i>natural cubic</span><span><i style="background:var(--s2)"></i>PCHIP (keeps rises and falls)</span></div>
+<div id="i"></div></div></section>
+</main>
+<script>
+"use strict";
+const $=i=>document.getElementById(i),NS="http://www.w3.org/2000/svg",L=30,R=14,T=12,B=30;let W=900,H=360;
+function size(){const w=Math.round(document.querySelector(".demo").clientWidth-28);W=Math.max(300,w);H=Math.round(Math.max(270,Math.min(360,W*.42)))}size();
+function el(t,a={},x){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(x!==undefined)e.textContent=x;return e}
+let seed=11;function rnd(){seed=(seed+0x6D2B79F5)|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}
+const gauss=()=>Math.sqrt(-2*Math.log(1-rnd()))*Math.cos(2*Math.PI*rnd());
+function plot(id,label,x0,x1,y0,y1,xt,yt){const s=el("svg",{viewBox:`0 0 ${W} ${H}`,role:"group","aria-label":label});$(id).replaceChildren(s);
+ const X=v=>L+(v-x0)/(x1-x0)*(W-L-R),Y=v=>H-B-(v-y0)/(y1-y0)*(H-T-B);
+ for(const v of yt)s.append(el("line",{x1:L,x2:W-R,y1:Y(v),y2:Y(v),stroke:"var(--grid)"}),el("text",{x:L-7,y:Y(v)+4,"text-anchor":"end"},v));
+ for(const v of xt)s.append(el("text",{x:X(v),y:H-10,"text-anchor":"middle"},v));
+ return{s,X,Y,inv:py=>y0+(H-B-py)/(H-T-B)*(y1-y0),y0,y1,line(xs,f,at){let d="",up=true;xs.forEach((v,j)=>{const q=f[j];if(q===null||!isFinite(q)){up=true;return}d+=(up?"M":"L")+X(v).toFixed(1)+" "+Y(Math.max(y0-9,Math.min(y1+9,q))).toFixed(1);up=false});s.append(el("path",{d,fill:"none","stroke-width":2.5,"stroke-linejoin":"round",...at}))}}}
+const seq=(a,b,n)=>Array.from({length:n},(_,j)=>a+(b-a)*j/(n-1));
+function basis(x,lo,hi,n,p){const h=(hi-lo)/n,m=n+p;return x.map(v=>{let b=new Float64Array(m+p+1);const u=(v-lo)/h,k=Math.min(n-1,Math.max(0,Math.floor(u)))+p;b[k]=1;
+ for(let d=1;d<=p;d++){const c=new Float64Array(m+p+1);for(let j=0;j<m+p-d;j++)c[j]=((u-(j-p))*b[j]+((j-p+d+1)-u)*b[j+1])/d;b=c}return Array.from(b.slice(0,m))})}
+function drag(P,g,get,set){g.setAttribute("tabindex",0);g.setAttribute("role","slider");const upd=()=>g.setAttribute("aria-valuenow",get().toFixed(2));upd();
+ g.onpointerdown=e=>{e.preventDefault();const mv=q=>{const r=P.s.getBoundingClientRect();set(Math.max(P.y0,Math.min(P.y1,P.inv((q.clientY-r.top)*H/r.height))))};const up=()=>{removeEventListener("pointermove",mv);removeEventListener("pointerup",up);removeEventListener("pointercancel",up)};addEventListener("pointermove",mv);addEventListener("pointerup",up);addEventListener("pointercancel",up)};
+ g.onkeydown=e=>{const d=e.key==="ArrowUp"?1:e.key==="ArrowDown"?-1:0;if(d){e.preventDefault();set(Math.max(P.y0,Math.min(P.y1,get()+d*(P.y1-P.y0)/40)))}}}
+
+/* 1 */
+const A={a:[]};
+function aSize(){const p=+$("a-p").value,n=+$("a-n").value;while(A.a.length<n+p)A.a.push(.8+2.4*rnd());A.a.length=n+p}
+function aDraw(focus){const p=+$("a-p").value,n=+$("a-n").value;$("a-p-o").textContent=p;$("a-n-o").textContent=n;const P=plot("a","B-spline curve with draggable coefficients",0,10,0,4,[0,2,4,6,8,10],[0,1,2,3,4]);
+ for(let j=0;j<=n;j++)P.s.append(el("line",{x1:P.X(10*j/n),x2:P.X(10*j/n),y1:T,y2:H-B,stroke:"var(--line)","stroke-dasharray":"3 4"}));
+ const g=seq(0,9.9999,700),M=basis(g,0,10,n,p);for(let j=0;j<n+p;j++)P.line(g,M.map(r=>r[j]>1e-9?r[j]*A.a[j]:null),{stroke:"var(--grey)","stroke-width":1.4});
+ P.line(g,M.map(r=>r.reduce((s,b,j)=>s+b*A.a[j],0)),{stroke:"var(--s1)","stroke-width":3});
+ A.a.forEach((v,j)=>{const c=Math.max(0,Math.min(10,(j-p+(p+1)/2)*10/n)),q=el("g",{class:"h","aria-label":`coefficient ${j+1}`,"aria-valuemin":0,"aria-valuemax":4});q.append(el("rect",{x:P.X(c)-17,y:P.Y(v)-17,width:34,height:34,fill:"transparent"}),el("rect",{x:P.X(c)-6,y:P.Y(v)-6,width:12,height:12,fill:"var(--s2)",transform:`rotate(45 ${P.X(c)} ${P.Y(v)})`}));drag(P,q,()=>A.a[j],w=>{A.a[j]=w;aDraw(j)});P.s.append(q);if(focus===j)q.focus({preventScroll:true})})}
+for(const i of["a-p","a-n"])$(i).oninput=()=>{aSize();aDraw()};$("a-flat").onclick=()=>{A.a.fill(2);aDraw()};$("a-rand").onclick=()=>{A.a=A.a.map(()=>.4+3.2*rnd());aDraw()};aSize();aDraw();
+
+/* 2 */
+const F={growth:x=>1.9/(1+Math.exp(-1.1*(x-4.5)))-.95-.03*Math.max(0,x-7.5)**2,wave:x=>.85*Math.sin(1.15*x),gap:x=>.85*Math.sin(1.15*x)},D={};
+function pData(){D.x=Array.from({length:70},()=>10*rnd()).sort((a,b)=>a-b);if($("p-d").value==="gap")D.x=D.x.map(v=>v>4&&v<6.6?(v<5.3?v-2.6*rnd()-1.3:v+1.3+1.8*rnd()):v).sort((a,b)=>a-b);D.e=D.x.map(gauss)}
+function solve(M,C){const n=M.length,m=C[0].length,L=M.map(r=>Float64Array.from(r));let ld=0;for(let j=0;j<n;j++){let s=L[j][j];for(let k=0;k<j;k++)s-=L[j][k]**2;s=Math.sqrt(Math.max(s,1e-14));L[j][j]=s;ld+=2*Math.log(s);for(let i=j+1;i<n;i++){let t=L[i][j];for(let k=0;k<j;k++)t-=L[i][k]*L[j][k];L[i][j]=t/s}}
+ const X=C.map(r=>Float64Array.from(r));for(let c=0;c<m;c++){for(let i=0;i<n;i++){let s=X[i][c];for(let k=0;k<i;k++)s-=L[i][k]*X[k][c];X[i][c]=s/L[i][i]}for(let i=n-1;i>=0;i--){let s=X[i][c];for(let k=i+1;k<n;k++)s-=L[k][i]*X[k][c];X[i][c]=s/L[i][i]}}return{X,ld}}
+function pSetup(){const n=+$("p-n").value,d=+$("p-o").value,s=+$("p-s").value,f=F[$("p-d").value],m=n+3;D.y=D.x.map((v,i)=>f(v)+s*D.e[i]);const M=basis(D.x,0,10,n,3);D.m=m;D.d=d;
+ D.G=seq(0,m-1,m).map((_,i)=>seq(0,m-1,m).map((_,j)=>M.reduce((t,r)=>t+r[i]*r[j],0)));D.r=seq(0,m-1,m).map((_,i)=>M.reduce((t,r,k)=>t+r[i]*D.y[k],0));D.yy=D.y.reduce((t,v)=>t+v*v,0);
+ const c={1:[-1,1],2:[1,-2,1],3:[-1,3,-3,1]}[d];D.P=D.G.map(r=>r.map(()=>0));for(let k=0;k<m-d;k++)for(let i=0;i<=d;i++)for(let j=0;j<=d;j++)D.P[k+i][k+j]+=c[i]*c[j]}
+function pFit(lam){const rg=1e-9*D.G.reduce((t,r,i)=>t+r[i],0)/D.m,S=D.G.map((r,i)=>r.map((v,j)=>v+lam*D.P[i][j]+(i===j?rg:0))),{X,ld}=solve(S,D.G.map((r,i)=>[D.r[i],...r])),a=X.map(r=>r[0]);let ed=0,ag=0,ap=0;for(let i=0;i<D.m;i++){ed+=X[i][i+1];for(let j=0;j<D.m;j++){ag+=a[i]*D.G[i][j]*a[j];ap+=a[i]*D.P[i][j]*a[j]}}
+ const n=D.y.length,rss=Math.max(1e-12,D.yy-2*a.reduce((t,v,i)=>t+v*D.r[i],0)+ag);return{a,ed,gcv:n*rss/(n-ed)**2,reml:(n-D.d)*Math.log((rss+lam*ap)/(n-D.d))+ld-(D.m-D.d)*Math.log(lam)}}
+function pBest(k){let b=Infinity,q=0;for(let l=-4;l<=7.001;l+=.1){const v=pFit(10**l)[k];if(v<b){b=v;q=l}}$("p-l").value=q;pDraw()}
+function pDraw(){const l=+$("p-l").value,n=+$("p-n").value,lam=10**l,o=pFit(lam);$("p-l-o").textContent=lam<1000&&lam>=.01?lam.toPrecision(2):lam.toExponential(1);$("p-n-o").textContent=n;$("p-s-o").textContent=(+$("p-s").value).toFixed(2);
+ const P=plot("p","Data, P-spline fit and true curve",0,10,-1.6,1.6,[0,2,4,6,8,10],[-1,0,1]),g=seq(0,9.9999,400),f=F[$("p-d").value],fit=basis(g,0,10,n,3).map(r=>r.reduce((s,b,j)=>s+b*o.a[j],0));
+ P.line(g,g.map(f),{stroke:"var(--grey)","stroke-width":2,"stroke-dasharray":"6 5"});D.x.forEach((v,i)=>P.s.append(el("circle",{cx:P.X(v),cy:P.Y(D.y[i]),r:3.6,fill:"var(--ink)",opacity:.75})));P.line(g,fit,{stroke:"var(--s1)","stroke-width":3});
+ o.a.forEach((v,j)=>{const c=(j-1)*10/n;if(c>=0&&c<=10&&Math.abs(v)<1.6)P.s.append(el("rect",{x:P.X(c)-3.5,y:P.Y(v)-3.5,width:7,height:7,fill:"var(--s2)",transform:`rotate(45 ${P.X(c)} ${P.Y(v)})`}))});
+ $("p-ed").textContent=o.ed.toFixed(1);$("p-m").textContent=D.m;$("p-e").textContent=Math.sqrt(g.reduce((s,v,i)=>s+(fit[i]-f(v))**2,0)/g.length).toFixed(3)}
+$("p-l").oninput=pDraw;for(const i of["p-n","p-s","p-o"])$(i).oninput=()=>{pSetup();pDraw()};$("p-d").onchange=$("p-new").onclick=()=>{pData();pSetup();pDraw()};$("p-reml").onclick=()=>pBest("reml");$("p-gcv").onclick=()=>pBest("gcv");pData();pSetup();pDraw();
+
+/* 3 */
+const Q0=[.3,.3,.4,.5,3.1,3.3,3.3,3.4],Q={x:[0,1.4,2.8,4.2,5.6,7,8.4,10],y:Q0.slice()};
+function natural(x,y,g){const n=x.length,h=x.slice(1).map((v,i)=>v-x[i]),M=[],r=[];for(let i=1;i<n-1;i++){const q=Array(n-2).fill(0);q[i-1]=(h[i-1]+h[i])/3;if(i>1)q[i-2]=h[i-1]/6;if(i<n-2)q[i]=h[i]/6;M.push(q);r.push([(y[i+1]-y[i])/h[i]-(y[i]-y[i-1])/h[i-1]])}const s=[0,...solve(M,r).X.map(v=>v[0]),0];
+ return g.map(v=>{let i=0;while(i<n-2&&v>x[i+1])i++;const a=(x[i+1]-v)/h[i],b=1-a;return a*y[i]+b*y[i+1]+((a**3-a)*s[i]+(b**3-b)*s[i+1])*h[i]**2/6})}
+function pchip(x,y,g){const n=x.length,h=x.slice(1).map((v,i)=>v-x[i]),d=h.map((v,i)=>(y[i+1]-y[i])/v),m=Array(n).fill(0);for(let i=1;i<n-1;i++)if(d[i-1]*d[i]>0){const a=2*h[i]+h[i-1],b=h[i]+2*h[i-1];m[i]=(a+b)/(a/d[i-1]+b/d[i])}
+ const end=(h0,h1,a,b)=>{const s=((2*h0+h1)*a-h0*b)/(h0+h1);return s*a<=0?0:a*b<=0&&Math.abs(s)>3*Math.abs(a)?3*a:s};m[0]=end(h[0],h[1],d[0],d[1]);m[n-1]=end(h[n-2],h[n-3],d[n-2],d[n-3]);
+ return g.map(v=>{let i=0;while(i<n-2&&v>x[i+1])i++;const s=(v-x[i])/h[i];return(1+2*s)*(1-s)**2*y[i]+s*(1-s)**2*h[i]*m[i]+s*s*(3-2*s)*y[i+1]+s*s*(s-1)*h[i]*m[i+1]})}
+function iDraw(focus){const P=plot("i","Interpolating curves through draggable points",0,10,0,4,[0,2,4,6,8,10],[0,1,2,3,4]),g=seq(0,10,500);if($("i-l").checked)P.line(Q.x,Q.y,{stroke:"var(--grey)"});if($("i-n").checked)P.line(g,natural(Q.x,Q.y,g),{stroke:"var(--s1)"});if($("i-p").checked)P.line(g,pchip(Q.x,Q.y,g),{stroke:"var(--s2)","stroke-dasharray":"9 4"});
+ Q.x.forEach((v,j)=>{const q=el("g",{class:"h","aria-label":`point ${j+1}`,"aria-valuemin":0,"aria-valuemax":4});q.append(el("circle",{cx:P.X(v),cy:P.Y(Q.y[j]),r:20,fill:"transparent"}),el("circle",{cx:P.X(v),cy:P.Y(Q.y[j]),r:6.5,fill:"var(--ink)",stroke:"var(--panel)","stroke-width":2}));drag(P,q,()=>Q.y[j],w=>{Q.y[j]=w;iDraw(j)});P.s.append(q);if(focus===j)q.focus({preventScroll:true})})}
+for(const i of["i-l","i-n","i-p"])$(i).onchange=()=>iDraw();$("i-reset").onclick=()=>{Q.y=Q0.slice();iDraw()};iDraw();
+let rz;addEventListener("resize",()=>{clearTimeout(rz);rz=setTimeout(()=>{const w=W;size();if(W!==w){aDraw();pDraw();iDraw()}},120)});
+</script></body></html>

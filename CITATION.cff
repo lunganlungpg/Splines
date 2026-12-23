@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: If you use this repository, please cite it as below.
+title: "Splines: theory, types, applications and code"
+type: software
+authors:
+  - name: Lunganlung
+version: 0.1.0
+license: MIT
+date-released: 2026-12-23
+repository-code: https://github.com/lunganlungpg/Splines
