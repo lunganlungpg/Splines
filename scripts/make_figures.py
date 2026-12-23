@@ -209,7 +209,8 @@ def choosing_lambda():
         ax.semilogx(lam, v, color=c)
         i = v.argmin()
         ax.plot(lam[i], v[i], "o", color=c, ms=8)
-        ax.annotate(f"$\\lambda$ = {lam[i]:.3g}, ED = {edf[i]:.1f}", (0.5 if n == "GCV" else 0.72, 0.3),
+        ax.annotate(f"$\\lambda$ = {lam[i]:.3g}, ED = {edf[i]:.1f}",
+                    (0.5 if n == "GCV" else 0.72, 0.3),
                     xycoords="axes fraction", ha="center", fontsize=8.5)
         ax.set(title=n, ylim=(v.min() - 0.05 * np.ptp(v[lam < 1e4]),
                               v.min() + 0.9 * np.ptp(v[lam < 1e4])))
