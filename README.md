@@ -28,7 +28,7 @@ What splines are, how they work, which types exist and where to use them, with a
 ## Read
 
 - **[Guide](docs/guide.md)**: theory, B-splines, P-splines, all types, applications, a decision chart, and when not to use a spline
-- **[Interactive page](docs/index.html)**: drag coefficients, change the smoothing, compare interpolation methods. It is a single file; download it and open it in a browser.
+- **[Interactive page](https://lunganlungpg.github.io/Splines/)**: drag coefficients, change the smoothing, compare interpolation methods.
 
 ## Use the code
 
