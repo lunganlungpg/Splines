@@ -3,7 +3,13 @@
 import numpy as np
 from scipy import linalg
 
-from .basis import bspline_basis, clamped_knots, difference_matrix, uniform_knots
+from .basis import (
+    bspline_basis,
+    clamped_knots,
+    continued_basis,
+    difference_matrix,
+    uniform_knots,
+)
 from .interpolate import natural_cubic, second_difference_matrices
 
 LAMBDAS = np.logspace(-4, 8, 121)
@@ -26,7 +32,8 @@ class RegressionSpline:
         return self
 
     def predict(self, new, derivative=0, se=False):
-        B = bspline_basis(new, self.knots, self.degree, derivative)
+        """Fitted curve or its derivative. Outside the data it is a straight line."""
+        B = continued_basis(new, self.knots, self.degree, derivative)
         f = B @ self.coef
         return (f, np.sqrt(np.einsum("ij,jk,ik->i", B, self.cov, B))) if se else f
 
@@ -82,11 +89,47 @@ class PSpline:
         self.cov = self.sigma2 * linalg.cho_solve(c, np.eye(len(self.coef)))
         return self
 
+    def _widen(self, new):
+        """Knots, coefficients and covariance for a range that covers `new`.
+
+        Outside the data only the penalty speaks: the new coefficients continue the
+        old ones with zero differences of order `order`. The result is the same as
+        fitting with wider `limits`.
+        """
+        p, h = self.degree, self.knots[1] - self.knots[0]
+        lo, hi = self.knots[p], self.knots[-p - 1]
+        left = int(max(0, np.ceil((lo - np.min(new)) / h - 1e-9)))
+        right = int(max(0, np.ceil((np.max(new) - hi) / h - 1e-9)))
+        if left + right == 0:
+            return self.knots, self.coef, self.cov
+        if left + right > 10 * self.segments:
+            raise ValueError(f"asked at {np.min(new):g} to {np.max(new):g}, very far outside the "
+                             f"data ({lo:g} to {hi:g}); check the units of x")
+        knots = self.knots[0] + h * np.arange(-left, len(self.knots) + right)
+        step = -difference_matrix(self.order + 1, self.order)[0]  # last entry is -1
+        a = list(self.coef)
+        for _ in range(right):
+            a.append(float(step[:-1] @ a[-self.order:]) if self.order else 0.0)
+        a.reverse()
+        for _ in range(left):
+            a.append(float(step[:-1] @ a[-self.order:]) if self.order else 0.0)
+        a.reverse()
+        D = difference_matrix(len(a), self.order)
+        S, inner = self.lam_ * D.T @ D, slice(left, left + len(self.coef))
+        S[inner, inner] += self._BtB
+        S += 1e-9 * np.trace(self._BtB) / len(self.coef) * np.eye(len(a))
+        return knots, np.array(a), self.sigma2 * linalg.inv(S)
+
     def predict(self, new, derivative=0, se=False):
-        """Fitted curve or its derivative; `se` adds Bayesian standard errors."""
-        B = bspline_basis(new, self.knots, self.degree, derivative)
-        f = B @ self.coef
-        return (f, np.sqrt(np.einsum("ij,jk,ik->i", B, self.cov, B))) if se else f
+        """Fitted curve or its derivative; `se` adds Bayesian standard errors.
+
+        Outside the data the curve follows its penalty: a straight line for order 2.
+        """
+        new = np.atleast_1d(np.asarray(new, dtype=float))
+        knots, coef, cov = self._widen(new)
+        B = bspline_basis(new, knots, self.degree, derivative)
+        f = B @ coef
+        return (f, np.sqrt(np.einsum("ij,jk,ik->i", B, cov, B))) if se else f
 
 
 class SmoothingSpline:

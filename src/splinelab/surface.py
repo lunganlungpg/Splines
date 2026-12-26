@@ -3,7 +3,7 @@
 import numpy as np
 from scipy.spatial.distance import cdist
 
-from .basis import bspline_basis, difference_matrix, uniform_knots
+from .basis import continued_basis, difference_matrix, uniform_knots
 
 _GRID = np.logspace(-3, 5, 17)
 
@@ -11,14 +11,15 @@ _GRID = np.logspace(-3, 5, 17)
 class TensorPSpline:
     """f(u, v) = sum a_jk B_j(u) B_k(v) with a separate penalty for each direction.
 
-    The two smoothing parameters are chosen by GCV on a grid.
+    The two smoothing parameters are chosen by GCV on a grid. Outside the range of
+    the data the surface goes on along its tangent in each direction.
     """
 
     def __init__(self, segments=(8, 8), order=2):
         self.segments, self.order = segments, order
 
     def _basis(self, u, v):
-        Bu, Bv = bspline_basis(u, self.knots[0]), bspline_basis(v, self.knots[1])
+        Bu, Bv = continued_basis(u, self.knots[0]), continued_basis(v, self.knots[1])
         return (Bu[:, :, None] * Bv[:, None, :]).reshape(len(Bu), -1)
 
     def fit(self, u, v, z):

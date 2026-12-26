@@ -156,3 +156,31 @@ def test_interpolation_refuses_repeated_and_missing_values(f):
         f([0, 1, 1, 2], [0, 1, 2, 3], [0.5])
     with pytest.raises(ValueError, match="missing"):
         f([0, 1, 2], [0, np.nan, 3], [0.5])
+
+
+@pytest.mark.parametrize("order", [1, 2, 3])
+def test_pspline_outside_the_data_equals_a_fit_with_wider_limits(data, order):
+    x, y = data
+    x = np.r_[0.0, x[1:-1], 10.0]
+    wide = sl.PSpline(28, order=order, lam=3.0, limits=(-2, 12)).fit(x, y)
+    fit = sl.PSpline(20, order=order, lam=3.0).fit(x, y)
+    new = np.linspace(-2, 12, 60)
+    f, se = fit.predict(new, se=True)
+    assert np.allclose(f, wide.predict(new), atol=1e-5)
+    assert np.allclose(se, wide.predict(new, se=True)[1], atol=1e-5)
+    assert np.allclose(fit.predict(new, 1), wide.predict(new, 1), atol=1e-5)
+    with pytest.raises(ValueError, match="units"):
+        fit.predict([1e6])
+
+
+def test_other_fits_go_on_as_straight_lines_outside_the_data():
+    x = np.linspace(0, 10, 60)
+    y = 4000 + 100 * x
+    r = sl.RegressionSpline().fit(x, y)
+    new = np.array([-3, -0.01, 5, 10.01, 14])
+    assert np.allclose(r.predict(new), 4000 + 100 * new, atol=1e-4)
+    assert np.allclose(r.predict(new, 1), 100, atol=1e-4)
+    assert np.allclose(r.predict(new, 2), 0, atol=1e-4)
+    P = np.random.default_rng(6).uniform(0, 1, (80, 2))
+    s = sl.TensorPSpline((4, 4)).fit(*P.T, 4000 + 100 * P[:, 0] - 50 * P[:, 1])
+    assert np.allclose(s.predict([-0.2, 1.3], [0.5, 1.1]), [3955, 4075], atol=0.1)
