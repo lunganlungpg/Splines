@@ -167,20 +167,29 @@ class SmoothingSpline:
         return natural_cubic(self.x, self.values, new)
 
 
-def monotone_pspline(x, y, segments=20, lam=1.0, kappa=1e6, n_iter=50):
-    """Increasing cubic P-spline.
+def monotone_pspline(x, y, segments=20, lam=1.0, kappa=1e6, n_iter=50, decreasing=False):
+    """Increasing cubic P-spline, or a decreasing one.
 
     A large penalty kappa is put on first differences of the coefficients that
-    are negative, and the fit is repeated until that set no longer changes.
+    have the wrong sign, and the fit is repeated until that set no longer changes.
+    `lam` may be 'gcv' or 'reml'; it is then chosen without the constraint.
+
+    `edf`, `sigma2` and the standard errors belong to the final fit. They take the
+    set of active constraints as known, so they are a little too small.
     """
     base = PSpline(segments=segments, lam=lam).fit(x, y)
-    D1 = difference_matrix(len(base.coef), 1)
+    D1 = difference_matrix(len(base.coef), 1) * (-1 if decreasing else 1)
     active = np.zeros(len(D1), dtype=bool)
     for _ in range(n_iter):
-        S = base._BtB + lam * base._P + kappa * D1[active].T @ D1[active]
+        S = base._BtB + base.lam_ * base._P + kappa * D1[active].T @ D1[active]
         base.coef = np.linalg.solve(S, base._Bty)
         new = D1 @ base.coef < 0
         if (new == active).all():
             break
         active = new
+    a, inverse = base.coef, np.linalg.inv(S)
+    rss = max(base._yy - 2 * a @ base._Bty + a @ base._BtB @ a, 0.0)
+    base.edf = float(np.trace(inverse @ base._BtB))
+    base.sigma2 = rss / (base._n - base.edf)
+    base.cov = base.sigma2 * inverse
     return base

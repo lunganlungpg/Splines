@@ -183,7 +183,7 @@ A **smoothing spline** is the older relative: a knot at every data point and the
 | regression spline | no | $`C^{p-1}`$ | few knots, least squares | `RegressionSpline` |
 | smoothing spline | no | $`C^2`$ | knot at every point, curvature penalty | `SmoothingSpline` |
 | P-spline | no | $`C^{p-1}`$ | many B-splines, difference penalty | `PSpline` |
-| monotone P-spline | no | $`C^{p-1}`$ | curve must increase | `monotone_pspline` |
+| monotone P-spline | no | $`C^{p-1}`$ | curve must increase (or decrease) | `monotone_pspline` |
 | tensor-product P-spline | no | $`C^{p-1}`$ | surface, separate smoothing in each direction | `TensorPSpline` |
 | thin-plate spline | optional | smooth | surface from scattered points, same smoothing in all directions | `ThinPlateSpline` |
 | Bézier curve | first and last | smooth | shape set by control points, no knots | `bezier` |
