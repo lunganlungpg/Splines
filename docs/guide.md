@@ -266,7 +266,7 @@ Practical advice for a P-spline:
 ## 8. When not to use a spline
 
 - **A known law.** If the process is logistic or Michaelis–Menten, fit that model. Its parameters have a meaning; spline coefficients do not.
-- **Extrapolation.** Beyond the data a spline follows its penalty, not the process.
+- **Extrapolation.** Beyond the data a spline follows its penalty, not the process. In this package a P-spline of order 2 goes on as a straight line there, and its standard error grows quickly.
 - **Very few points.** With five or six points a straight line or a parabola is easier to defend.
 - **Sharp jumps.** A smooth curve blurs them. Put repeated knots at a known jump, or fit the parts separately.
 - **Smoothness that varies strongly along x.** One $`\lambda`$ is a compromise. See the next section.

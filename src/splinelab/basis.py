@@ -45,6 +45,26 @@ def bspline_basis(x, knots, degree=3, derivative=0):
     return B
 
 
+def continued_basis(x, knots, degree=3, derivative=0):
+    """As `bspline_basis`, but outside the data the curve goes on along its tangent.
+
+    The base intervals run from knots[degree] to knots[-degree - 1]. The B-splines
+    fall to zero beyond them, and a fitted curve would fall to zero with them.
+    """
+    x = np.atleast_1d(np.asarray(x, dtype=float))
+    lo, hi = knots[degree], knots[-degree - 1]
+    edge = np.clip(x, lo, hi)
+    B = bspline_basis(edge, knots, degree, derivative)
+    out = (x < lo) | (x > hi)
+    if out.any():
+        if derivative == 0:
+            slope = bspline_basis(edge[out], knots, degree, 1)
+            B[out] += (x - edge)[out, None] * slope
+        elif derivative > 1:
+            B[out] = 0.0
+    return B
+
+
 def difference_matrix(m, order=2):
     """Matrix D with D a = the differences of the given order of the vector a."""
     return np.diff(np.eye(m), order, axis=0)
