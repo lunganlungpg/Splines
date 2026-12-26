@@ -4,12 +4,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How splines work</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3.5' fill='%23257de0'/%3E%3Cg fill='%23fff'%3E%3Cpath d='M2.6 11C5 2.6 7.4 2.6 8.4 8S12 13 13.6 5' fill='none' stroke='%23fff' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='2.6' cy='11' r='1.5'/%3E%3Ccircle cx='8.4' cy='8' r='1.5'/%3E%3Ccircle cx='13.6' cy='5' r='1.5'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="canonical" href="https://lunganlungpg.github.io/Splines/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://lunganlungpg.github.io/Splines/">
+<meta property="og:title" content="How splines work">
+<meta property="og:description" content="B-splines, P-splines and interpolating curves. Drag the points and see what changes.">
+<meta property="og:image" content="https://lunganlungpg.github.io/Splines/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="How splines work, with a picture from the page">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="description" content="B-splines, P-splines and interpolating curves. Drag the points and see what changes.">
 <style>
-:root{--bg:#fff;--panel:#f7f7f5;--ink:#191919;--muted:#5f5f5f;--line:#dcdcd8;--grid:#e7e7e7;--s1:#257de0;--s2:#e0601f;--s3:#009e7f;--grey:#9a9a9a}
-@media (prefers-color-scheme:dark){:root{--bg:#191919;--panel:#222;--ink:#efefef;--muted:#a8a8a8;--line:#3b3b3b;--grid:#303030;--s1:#4b9cf2;--s2:#f07a3c;--s3:#10b896;--grey:#7d7d7d}}
+:root{--bg:#fff;--panel:#f7f7f5;--ink:#191919;--muted:#5f5f5f;--line:#dcdcd8;--grid:#e7e7e7;--s1:#257de0;--s2:#e0601f;--s3:#009e7f;--grey:#9a9a9a;--link:#1b6bc9}
+@media (prefers-color-scheme:dark){:root{--bg:#191919;--panel:#222;--ink:#efefef;--muted:#a8a8a8;--line:#3b3b3b;--grid:#303030;--s1:#4b9cf2;--s2:#f07a3c;--s3:#10b896;--grey:#7d7d7d;--link:#4b9cf2}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Georgia,"Times New Roman",serif}
 main{max-width:960px;margin:0 auto;padding:32px 16px 64px}h1{font-size:1.9rem;line-height:1.25;margin:0 0 .4em}h2{font-size:1.35rem;margin:2.2em 0 .3em;padding-top:.6em;border-top:1px solid var(--line)}
-p{max-width:46em;margin:.5em 0 1em}a{color:var(--s1)}nav{font:14px system-ui,sans-serif;display:flex;flex-wrap:wrap;gap:6px 18px;margin:1em 0}
+p{max-width:46em;margin:.5em 0 1em}a{color:var(--link)}nav a{padding:4px 0}nav{font:14px system-ui,sans-serif;display:flex;flex-wrap:wrap;gap:6px 18px;margin:1em 0}
 .demo{font:14px/1.45 system-ui,sans-serif;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px}
 .c{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;margin-bottom:10px}
 label{display:flex;flex-direction:column;gap:2px;color:var(--muted);flex:1 1 140px;max-width:230px}label.k{flex-direction:row;align-items:center;gap:8px;flex:0 0 auto;min-height:40px;color:var(--ink)}
