@@ -135,3 +135,24 @@ def test_curves():
     assert np.allclose(sl.bezier(P, t), sl.bspline_curve(P, t))
     ring, _ = circle()
     assert np.allclose((ring**2).sum(1), 1)
+
+
+INTERPOLATORS = [sl.linear, sl.catmull_rom, sl.pchip, sl.natural_cubic]
+
+
+@pytest.mark.parametrize("f", INTERPOLATORS)
+def test_interpolation_does_not_depend_on_the_order_of_the_points(f):
+    x = np.array([0.0, 1, 2.5, 4, 5, 7, 10])
+    y = np.array([0.0, 2, 1, 3, 3.1, -1, 4])
+    mixed = np.random.default_rng(2).permutation(7)
+    assert np.allclose(f(x[mixed], y[mixed], X), f(x, y, X))
+    assert np.allclose(f(list(x), list(y), list(X)), f(x, y, X))
+    assert np.allclose(f([4, 0], [8, 0], [1, 3]), [2, 6])  # two points: a straight line
+
+
+@pytest.mark.parametrize("f", INTERPOLATORS)
+def test_interpolation_refuses_repeated_and_missing_values(f):
+    with pytest.raises(ValueError, match="distinct"):
+        f([0, 1, 1, 2], [0, 1, 2, 3], [0.5])
+    with pytest.raises(ValueError, match="missing"):
+        f([0, 1, 2], [0, np.nan, 3], [0.5])
