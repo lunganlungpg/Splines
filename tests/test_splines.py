@@ -184,3 +184,25 @@ def test_other_fits_go_on_as_straight_lines_outside_the_data():
     P = np.random.default_rng(6).uniform(0, 1, (80, 2))
     s = sl.TensorPSpline((4, 4)).fit(*P.T, 4000 + 100 * P[:, 0] - 50 * P[:, 1])
     assert np.allclose(s.predict([-0.2, 1.3], [0.5, 1.1]), [3955, 4075], atol=0.1)
+
+
+def test_monotone_fit_reports_its_own_error():
+    """An increasing curve through falling data is flat: one parameter, large residuals."""
+    x = np.linspace(0, 10, 80)
+    y = -100 * x + 30 * np.random.default_rng(0).standard_normal(80)
+    fit = sl.monotone_pspline(x, y)
+    f, se = fit.predict([1, 5, 9], se=True)
+    assert np.allclose(f, y.mean(), atol=0.5)
+    assert fit.edf == pytest.approx(1, abs=0.01)
+    assert fit.sigma2 == pytest.approx(y.var(ddof=1), rel=0.01)
+    assert np.allclose(se, y.std(ddof=1) / np.sqrt(80), rtol=0.05)
+
+
+def test_monotone_fit_decreasing_and_automatic_smoothing():
+    x = np.linspace(0, 10, 60)
+    y = np.exp(-x / 3) + 0.05 * np.random.default_rng(3).standard_normal(60)
+    down = sl.monotone_pspline(x, y, lam="reml", decreasing=True)
+    up = sl.monotone_pspline(x, -y, lam="reml")
+    assert np.diff(down.predict(X)).max() < 1e-4
+    assert np.allclose(down.predict(X), -up.predict(X))
+    assert np.abs(down.predict(X) - np.exp(-X / 3)).max() < 0.05
