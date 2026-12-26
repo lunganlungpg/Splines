@@ -3,13 +3,27 @@
 import numpy as np
 
 
+def _points(x, y):
+    """The points in order of x. The formulas below need x to increase."""
+    x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
+    if x.ndim != 1 or x.shape != y.shape or len(x) < 2:
+        raise ValueError("x and y must be two equally long rows of at least two numbers")
+    if not (np.isfinite(x).all() and np.isfinite(y).all()):
+        raise ValueError("x and y must not have missing values; leave these points out")
+    order = np.argsort(x)
+    x, y = x[order], y[order]
+    if (np.diff(x) == 0).any():
+        raise ValueError("x values must be distinct; average replicates first")
+    return x, y
+
+
 def _locate(x, new):
     return np.clip(np.searchsorted(x, new, side="right") - 1, 0, len(x) - 2)
 
 
 def linear(x, y, new):
     """Broken line."""
-    return np.interp(new, x, y)
+    return np.interp(new, *_points(x, y))
 
 
 def hermite(x, y, slope, new):
@@ -23,7 +37,8 @@ def hermite(x, y, slope, new):
 
 def catmull_rom(x, y, new):
     """Slope at a point = slope of the line through its two neighbours. C1."""
-    return hermite(x, y, np.gradient(y, x) if len(x) < 3 else _secant_slopes(x, y), new)
+    x, y = _points(x, y)
+    return hermite(x, y, _secant_slopes(x, y), np.asarray(new, dtype=float))
 
 
 def _secant_slopes(x, y):
@@ -39,6 +54,10 @@ def pchip(x, y, new):
     The slope is a weighted harmonic mean of the neighbouring secants, and zero
     where they change sign.
     """
+    x, y = _points(x, y)
+    new = np.asarray(new, dtype=float)
+    if len(x) == 2:
+        return y[0] + (y[1] - y[0]) / (x[1] - x[0]) * (new - x[0])
     h, d = np.diff(x), np.diff(y) / np.diff(x)
     m = np.zeros(len(x))
     same = d[:-1] * d[1:] > 0
@@ -68,7 +87,10 @@ def second_difference_matrices(x):
 
 def natural_cubic(x, y, new):
     """C2 cubic interpolation with zero second derivative at both ends; linear outside."""
-    x, y, new = (np.asarray(v, dtype=float) for v in (x, y, new))
+    x, y = _points(x, y)
+    new = np.asarray(new, dtype=float)
+    if len(x) == 2:
+        return y[0] + (y[1] - y[0]) / (x[1] - x[0]) * (new - x[0])
     Q, R = second_difference_matrices(x)
     g = np.concatenate([[0.0], np.linalg.solve(R, Q.T @ y), [0.0]])
     i, h = _locate(x, new), np.diff(x)
